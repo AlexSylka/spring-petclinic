@@ -24,6 +24,8 @@ import java.util.Arrays;
 import java.util.LinkedList;
 import java.util.List;
 
+import javax.sql.DataSource;
+
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.junit.jupiter.api.BeforeAll;
@@ -39,8 +41,11 @@ import org.springframework.context.ApplicationListener;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.EnumerablePropertySource;
 import org.springframework.core.env.PropertySource;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.samples.petclinic.vet.VetRepository;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.client.RestClient;
@@ -57,6 +62,9 @@ public class PostgresIntegrationTests {
 
 	@Autowired
 	private VetRepository vets;
+
+	@Autowired
+	private DataSource dataSource;
 
 	@BeforeAll
 	static void available() {
@@ -84,6 +92,20 @@ public class PostgresIntegrationTests {
 		RestClient restClient = RestClient.builder().baseUrl("http://localhost:" + port).build();
 		ResponseEntity<String> result = restClient.get().uri("/owners/1").retrieve().toEntity(String.class);
 		assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK);
+	}
+
+	@Test
+	void schemaAddsEmailColumnToExistingOwnersTable() {
+		JdbcTemplate jdbc = new JdbcTemplate(this.dataSource);
+		jdbc.execute("ALTER TABLE owners DROP COLUMN email");
+
+		new ResourceDatabasePopulator(new ClassPathResource("db/postgres/schema.sql")).execute(this.dataSource);
+
+		Integer columns = jdbc.queryForObject(
+				"SELECT COUNT(*) FROM information_schema.columns "
+						+ "WHERE table_schema = current_schema() AND table_name = 'owners' AND column_name = 'email'",
+				Integer.class);
+		assertThat(columns).isEqualTo(1);
 	}
 
 	static class PropertiesLogger implements ApplicationListener<ApplicationPreparedEvent> {

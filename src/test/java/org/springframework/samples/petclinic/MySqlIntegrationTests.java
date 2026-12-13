@@ -18,6 +18,8 @@ package org.springframework.samples.petclinic;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import javax.sql.DataSource;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledInNativeImage;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,8 +27,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.samples.petclinic.vet.VetRepository;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.aot.DisabledInAotMode;
@@ -53,6 +58,9 @@ class MySqlIntegrationTests {
 	@Autowired
 	private VetRepository vets;
 
+	@Autowired
+	private DataSource dataSource;
+
 	@Test
 	void findAll() {
 		vets.findAll();
@@ -64,6 +72,20 @@ class MySqlIntegrationTests {
 		RestClient restClient = RestClient.builder().baseUrl("http://localhost:" + port).build();
 		ResponseEntity<String> result = restClient.get().uri("/owners/1").retrieve().toEntity(String.class);
 		assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK);
+	}
+
+	@Test
+	void schemaAddsEmailColumnToExistingOwnersTable() {
+		JdbcTemplate jdbc = new JdbcTemplate(this.dataSource);
+		jdbc.execute("ALTER TABLE owners DROP COLUMN email");
+
+		new ResourceDatabasePopulator(new ClassPathResource("db/mysql/schema.sql")).execute(this.dataSource);
+
+		Integer columns = jdbc.queryForObject(
+				"SELECT COUNT(*) FROM information_schema.columns "
+						+ "WHERE table_schema = DATABASE() AND table_name = 'owners' AND column_name = 'email'",
+				Integer.class);
+		assertThat(columns).isEqualTo(1);
 	}
 
 }
