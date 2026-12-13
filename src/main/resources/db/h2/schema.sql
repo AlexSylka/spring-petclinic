@@ -42,6 +42,7 @@ CREATE TABLE owners (
   telephone  VARCHAR(20),
   email      VARCHAR(255)
 );
+ALTER TABLE owners ADD COLUMN IF NOT EXISTS email VARCHAR(255);
 CREATE INDEX owners_last_name ON owners (last_name);
 
 CREATE TABLE pets (

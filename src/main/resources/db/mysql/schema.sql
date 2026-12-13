@@ -35,6 +35,10 @@ CREATE TABLE IF NOT EXISTS owners (
   email VARCHAR(255),
   INDEX(last_name)
 ) engine=InnoDB;
+SET @owners_email_ddl = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'owners' AND column_name = 'email') = 0, 'ALTER TABLE owners ADD COLUMN email VARCHAR(255)', 'DO 0');
+PREPARE owners_email_stmt FROM @owners_email_ddl;
+EXECUTE owners_email_stmt;
+DEALLOCATE PREPARE owners_email_stmt;
 
 CREATE TABLE IF NOT EXISTS pets (
   id INT(4) UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
