@@ -118,11 +118,16 @@ class ClinicServiceTests {
 		owner.setAddress("4, Evans Street");
 		owner.setCity("Wollongong");
 		owner.setTelephone("4444444444");
+		owner.setEmail("sam.schultz@example.com");
 		this.owners.save(owner);
 		assertThat(owner.getId()).isNotZero();
 
 		owners = this.owners.findByLastNameStartingWith("Schultz", pageable);
 		assertThat(owners.getTotalElements()).isEqualTo(found + 1);
+
+		Optional<Owner> saved = this.owners.findById(owner.getId());
+		assertThat(saved).isPresent();
+		assertThat(saved.get().getEmail()).isEqualTo("sam.schultz@example.com");
 	}
 
 	@Test
