@@ -58,7 +58,7 @@ class OwnerController {
 
 	@InitBinder
 	public void setAllowedFields(WebDataBinder dataBinder) {
-		dataBinder.setAllowedFields("firstName", "lastName", "address", "city", "telephone");
+		dataBinder.setAllowedFields("firstName", "lastName", "address", "city", "telephone", "email");
 	}
 
 	@ModelAttribute("owner")
