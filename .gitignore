@@ -50,3 +50,9 @@ _site/
 ### JMeter ###
 jmeter.log
 *.jtl
+
+### Software factory ###
+/factory/jobs/
+/.worktrees/
+# the Eclipse "bin/" rule above would otherwise hide the factory scripts
+!/factory/bin/
