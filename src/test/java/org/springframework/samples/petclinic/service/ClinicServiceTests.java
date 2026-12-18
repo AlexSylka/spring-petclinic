@@ -96,6 +96,28 @@ class ClinicServiceTests {
 	}
 
 	@Test
+	void shouldFindOwnersByFirstAndLastName() {
+		Page<Owner> owners = this.owners.findByFirstNameStartingWithAndLastNameStartingWith("George", "Franklin",
+				pageable);
+		assertThat(owners).hasSize(1);
+		Owner owner = owners.iterator().next();
+		assertThat(owner.getFirstName()).isEqualTo("George");
+		assertThat(owner.getLastName()).isEqualTo("Franklin");
+
+		owners = this.owners.findByFirstNameStartingWithAndLastNameStartingWith("", "Davis", pageable);
+		assertThat(owners).hasSize(2);
+
+		owners = this.owners.findByFirstNameStartingWithAndLastNameStartingWith("Betty", "Davis", pageable);
+		assertThat(owners).hasSize(1);
+
+		owners = this.owners.findByFirstNameStartingWithAndLastNameStartingWith("George", "Davis", pageable);
+		assertThat(owners).isEmpty();
+
+		owners = this.owners.findByFirstNameStartingWithAndLastNameStartingWith("", "", pageable);
+		assertThat(owners).hasSize(10);
+	}
+
+	@Test
 	void shouldFindSingleOwnerWithPet() {
 		Optional<Owner> optionalOwner = this.owners.findById(1);
 		assertThat(optionalOwner).isPresent();
