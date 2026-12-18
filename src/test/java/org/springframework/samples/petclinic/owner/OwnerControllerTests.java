@@ -174,7 +174,10 @@ class OwnerControllerTests {
 		mockMvc.perform(get("/owners/find"))
 			.andExpect(status().isOk())
 			.andExpect(model().attributeExists("owner"))
-			.andExpect(view().name("owners/findOwners"));
+			.andExpect(view().name("owners/findOwners"))
+			.andExpect(content().string(containsString("<h2>Find Owner</h2>")))
+			.andExpect(content().string(containsString("title=\"find owner\"")))
+			.andExpect(content().string(not(containsString("Find Owners"))));
 	}
 
 	@Test
