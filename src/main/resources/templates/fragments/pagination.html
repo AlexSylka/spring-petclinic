@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+
+<html xmlns:th="https://www.thymeleaf.org">
+
+<body>
+  <nav th:fragment="pagination (baseUrl)" th:if="${totalPages > 1}" th:aria-label="#{pages}">
+    <ul class="pagination justify-content-center">
+      <li class="page-item" th:classappend="${currentPage > 1} ? '' : 'disabled'">
+        <a th:if="${currentPage > 1}" class="page-link" th:href="@{${baseUrl}(page=1)}" th:title="#{first}"
+          th:aria-label="#{first}"><span class="fa fa-fast-backward" aria-hidden="true"></span></a>
+        <span th:unless="${currentPage > 1}" class="page-link" th:title="#{first}" th:aria-label="#{first}"><span
+            class="fa fa-fast-backward" aria-hidden="true"></span></span>
+      </li>
+      <li class="page-item" th:classappend="${currentPage > 1} ? '' : 'disabled'">
+        <a th:if="${currentPage > 1}" class="page-link" th:href="@{${baseUrl}(page=${currentPage - 1})}"
+          th:title="#{previous}" th:aria-label="#{previous}"><span class="fa fa-step-backward"
+            aria-hidden="true"></span></a>
+        <span th:unless="${currentPage > 1}" class="page-link" th:title="#{previous}"
+          th:aria-label="#{previous}"><span class="fa fa-step-backward" aria-hidden="true"></span></span>
+      </li>
+      <li th:each="i : ${#numbers.sequence(1, totalPages)}" class="page-item"
+        th:classappend="${i == currentPage} ? 'active' : ''" th:aria-current="${i == currentPage} ? 'page' : null">
+        <span th:if="${i == currentPage}" class="page-link" th:text="${i}">1</span>
+        <a th:unless="${i == currentPage}" class="page-link" th:href="@{${baseUrl}(page=${i})}" th:text="${i}">2</a>
+      </li>
+      <li class="page-item" th:classappend="${currentPage < totalPages} ? '' : 'disabled'">
+        <a th:if="${currentPage < totalPages}" class="page-link" th:href="@{${baseUrl}(page=${currentPage + 1})}"
+          th:title="#{next}" th:aria-label="#{next}"><span class="fa fa-step-forward" aria-hidden="true"></span></a>
+        <span th:unless="${currentPage < totalPages}" class="page-link" th:title="#{next}" th:aria-label="#{next}"><span
+            class="fa fa-step-forward" aria-hidden="true"></span></span>
+      </li>
+      <li class="page-item" th:classappend="${currentPage < totalPages} ? '' : 'disabled'">
+        <a th:if="${currentPage < totalPages}" class="page-link" th:href="@{${baseUrl}(page=${totalPages})}"
+          th:title="#{last}" th:aria-label="#{last}"><span class="fa fa-fast-forward" aria-hidden="true"></span></a>
+        <span th:unless="${currentPage < totalPages}" class="page-link" th:title="#{last}" th:aria-label="#{last}"><span
+            class="fa fa-fast-forward" aria-hidden="true"></span></span>
+      </li>
+    </ul>
+  </nav>
+</body>
+
+</html>
