@@ -16,6 +16,7 @@
 
 package org.springframework.samples.petclinic.owner;
 
+import org.hamcrest.Matcher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledInNativeImage;
@@ -23,6 +24,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.test.context.aot.DisabledInAotMode;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -30,15 +32,20 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasProperty;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -223,6 +230,53 @@ class OwnerControllerTests {
 	}
 
 	@Test
+	void processFindFormRendersPaginationOnFirstPage() throws Exception {
+		Page<Owner> tasks = new PageImpl<>(List.of(george(), new Owner()), PageRequest.of(0, 5), 12);
+		when(this.owners.findByLastNameStartingWith(eq(""), any(Pageable.class))).thenReturn(tasks);
+
+		mockMvc.perform(get("/owners?page=1"))
+			.andExpect(status().isOk())
+			.andExpect(content().string(containsString("<ul class=\"pagination justify-content-center\">")))
+			.andExpect(content().string(containsTags("<li class=\"page-item active\" aria-current=\"page\">",
+					"<span class=\"page-link\">1</span>")))
+			.andExpect(content().string(containsString("href=\"/owners?page=2\"")))
+			.andExpect(content().string(containsString("href=\"/owners?page=3\"")))
+			.andExpect(content().string(containsTags("<li class=\"page-item disabled\">",
+					"<span class=\"page-link\" title=\"First\" aria-label=\"First\">")))
+			.andExpect(content().string(containsTags("<li class=\"page-item disabled\">",
+					"<span class=\"page-link\" title=\"Previous\" aria-label=\"Previous\">")))
+			.andExpect(content().string(not(containsString("href=\"/owners?page=1\""))));
+	}
+
+	@Test
+	void processFindFormRendersPaginationOnLastPage() throws Exception {
+		Page<Owner> tasks = new PageImpl<>(List.of(george(), new Owner()), PageRequest.of(2, 5), 12);
+		when(this.owners.findByLastNameStartingWith(eq(""), any(Pageable.class))).thenReturn(tasks);
+
+		mockMvc.perform(get("/owners?page=3"))
+			.andExpect(status().isOk())
+			.andExpect(content().string(containsTags("<li class=\"page-item active\" aria-current=\"page\">",
+					"<span class=\"page-link\">3</span>")))
+			.andExpect(content().string(containsString("href=\"/owners?page=2\"")))
+			.andExpect(content().string(containsTags("<li class=\"page-item disabled\">",
+					"<span class=\"page-link\" title=\"Next\" aria-label=\"Next\">")))
+			.andExpect(content().string(containsTags("<li class=\"page-item disabled\">",
+					"<span class=\"page-link\" title=\"Last\" aria-label=\"Last\">")))
+			.andExpect(content().string(not(containsString("href=\"/owners?page=3\""))));
+	}
+
+	@Test
+	void processFindFormRendersNoPaginationForSinglePage() throws Exception {
+		Page<Owner> tasks = new PageImpl<>(List.of(george(), new Owner()));
+		when(this.owners.findByLastNameStartingWith(eq(""), any(Pageable.class))).thenReturn(tasks);
+
+		mockMvc.perform(get("/owners?page=1"))
+			.andExpect(status().isOk())
+			.andExpect(view().name("owners/ownersList"))
+			.andExpect(content().string(not(containsString("class=\"pagination"))));
+	}
+
+	@Test
 	void processFindFormNoOwnersFound() throws Exception {
 		Page<Owner> tasks = new PageImpl<>(List.of());
 		when(this.owners.findByLastNameStartingWith(eq("Unknown Surname"), any(Pageable.class))).thenReturn(tasks);
@@ -313,6 +367,13 @@ class OwnerControllerTests {
 			.andExpect(status().is3xxRedirection())
 			.andExpect(redirectedUrl("/owners/" + pathOwnerId + "/edit"))
 			.andExpect(flash().attributeExists("error"));
+	}
+
+	private static Matcher<String> containsTags(String... tags) {
+		String regex = Arrays.stream(tags)
+			.map(tag -> Arrays.stream(tag.split(" ")).map(Pattern::quote).collect(Collectors.joining("\\s+")))
+			.collect(Collectors.joining("\\s*"));
+		return matchesPattern(Pattern.compile("(?s).*" + regex + ".*"));
 	}
 
 }
