@@ -23,6 +23,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.test.context.aot.DisabledInAotMode;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -33,6 +34,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasItem;
@@ -93,7 +95,11 @@ class OwnerControllerTests {
 	void setup() {
 
 		Owner george = george();
-		given(this.owners.findByLastNameStartingWith(eq("Franklin"), any(Pageable.class)))
+		given(this.owners.findByFirstNameStartingWithAndLastNameStartingWith(eq(""), eq("Franklin"),
+				any(Pageable.class)))
+			.willReturn(new PageImpl<>(List.of(george)));
+		given(this.owners.findByFirstNameStartingWithAndLastNameStartingWith(eq("George"), eq("Franklin"),
+				any(Pageable.class)))
 			.willReturn(new PageImpl<>(List.of(george)));
 
 		given(this.owners.findById(TEST_OWNER_ID)).willReturn(Optional.of(george));
@@ -174,7 +180,9 @@ class OwnerControllerTests {
 	@Test
 	void processFindFormSuccess() throws Exception {
 		Page<Owner> tasks = new PageImpl<>(List.of(george(), new Owner()));
-		when(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))).thenReturn(tasks);
+		when(this.owners.findByFirstNameStartingWithAndLastNameStartingWith(anyString(), anyString(),
+				any(Pageable.class)))
+			.thenReturn(tasks);
 		mockMvc.perform(get("/owners?page=1")).andExpect(status().isOk()).andExpect(view().name("owners/ownersList"));
 	}
 
@@ -188,18 +196,68 @@ class OwnerControllerTests {
 	}
 
 	@Test
+	void processFindFormRedirectsOutOfBoundsPageToFirstPageKeepingBothNames() throws Exception {
+		mockMvc.perform(get("/owners").param("page", "99").param("firstName", "George").param("lastName", "Franklin"))
+			.andExpect(status().is3xxRedirection())
+			.andExpect(redirectedUrl("/owners?page=1&firstName=George&lastName=Franklin"));
+	}
+
+	@Test
 	void processFindFormByLastName() throws Exception {
 		Page<Owner> tasks = new PageImpl<>(List.of(george()));
-		when(this.owners.findByLastNameStartingWith(eq("Franklin"), any(Pageable.class))).thenReturn(tasks);
+		when(this.owners.findByFirstNameStartingWithAndLastNameStartingWith(eq(""), eq("Franklin"),
+				any(Pageable.class)))
+			.thenReturn(tasks);
 		mockMvc.perform(get("/owners?page=1").param("lastName", "Franklin"))
 			.andExpect(status().is3xxRedirection())
 			.andExpect(view().name("redirect:/owners/" + TEST_OWNER_ID));
 	}
 
 	@Test
+	void processFindFormByFirstName() throws Exception {
+		Page<Owner> tasks = new PageImpl<>(List.of(george()));
+		when(this.owners.findByFirstNameStartingWithAndLastNameStartingWith(eq("George"), eq(""), any(Pageable.class)))
+			.thenReturn(tasks);
+		mockMvc.perform(get("/owners?page=1").param("firstName", "George"))
+			.andExpect(status().is3xxRedirection())
+			.andExpect(view().name("redirect:/owners/" + TEST_OWNER_ID));
+
+		verify(this.owners).findByFirstNameStartingWithAndLastNameStartingWith(eq("George"), eq(""),
+				any(Pageable.class));
+	}
+
+	@Test
+	void processFindFormByFirstAndLastName() throws Exception {
+		mockMvc.perform(get("/owners?page=1").param("firstName", "George").param("lastName", "Franklin"))
+			.andExpect(status().is3xxRedirection())
+			.andExpect(view().name("redirect:/owners/" + TEST_OWNER_ID));
+
+		verify(this.owners).findByFirstNameStartingWithAndLastNameStartingWith(eq("George"), eq("Franklin"),
+				any(Pageable.class));
+	}
+
+	@Test
+	void processFindFormIgnoresSurroundingWhitespaceInFirstName() throws Exception {
+		Page<Owner> tasks = new PageImpl<>(List.of(george()));
+		when(this.owners.findByFirstNameStartingWithAndLastNameStartingWith(eq("George"), eq(""), any(Pageable.class)))
+			.thenReturn(tasks);
+
+		for (String firstName : List.of(" George", "George ", " George ")) {
+			mockMvc.perform(get("/owners?page=1").param("firstName", firstName))
+				.andExpect(status().is3xxRedirection())
+				.andExpect(view().name("redirect:/owners/" + TEST_OWNER_ID));
+		}
+
+		verify(this.owners, times(3)).findByFirstNameStartingWithAndLastNameStartingWith(eq("George"), eq(""),
+				any(Pageable.class));
+	}
+
+	@Test
 	void processFindFormIgnoresSurroundingWhitespace() throws Exception {
 		Page<Owner> tasks = new PageImpl<>(List.of(george()));
-		when(this.owners.findByLastNameStartingWith(eq("Franklin"), any(Pageable.class))).thenReturn(tasks);
+		when(this.owners.findByFirstNameStartingWithAndLastNameStartingWith(eq(""), eq("Franklin"),
+				any(Pageable.class)))
+			.thenReturn(tasks);
 
 		for (String lastName : List.of(" Franklin", "Franklin ", " Franklin ")) {
 			mockMvc.perform(get("/owners?page=1").param("lastName", lastName))
@@ -207,31 +265,79 @@ class OwnerControllerTests {
 				.andExpect(view().name("redirect:/owners/" + TEST_OWNER_ID));
 		}
 
-		verify(this.owners, times(3)).findByLastNameStartingWith(eq("Franklin"), any(Pageable.class));
+		verify(this.owners, times(3)).findByFirstNameStartingWithAndLastNameStartingWith(eq(""), eq("Franklin"),
+				any(Pageable.class));
 	}
 
 	@Test
 	void processFindFormWithWhitespaceOnlyLastNameReturnsAllOwners() throws Exception {
 		Page<Owner> tasks = new PageImpl<>(List.of(george(), new Owner()));
-		when(this.owners.findByLastNameStartingWith(eq(""), any(Pageable.class))).thenReturn(tasks);
+		when(this.owners.findByFirstNameStartingWithAndLastNameStartingWith(eq(""), eq(""), any(Pageable.class)))
+			.thenReturn(tasks);
 
 		mockMvc.perform(get("/owners?page=1").param("lastName", "   "))
 			.andExpect(status().isOk())
 			.andExpect(view().name("owners/ownersList"));
 
-		verify(this.owners).findByLastNameStartingWith(eq(""), any(Pageable.class));
+		verify(this.owners).findByFirstNameStartingWithAndLastNameStartingWith(eq(""), eq(""), any(Pageable.class));
+	}
+
+	@Test
+	void processFindFormWithBlankFirstAndLastNameReturnsAllOwners() throws Exception {
+		Page<Owner> tasks = new PageImpl<>(List.of(george(), new Owner()));
+		when(this.owners.findByFirstNameStartingWithAndLastNameStartingWith(eq(""), eq(""), any(Pageable.class)))
+			.thenReturn(tasks);
+
+		mockMvc.perform(get("/owners?page=1").param("firstName", "  ").param("lastName", ""))
+			.andExpect(status().isOk())
+			.andExpect(view().name("owners/ownersList"));
+
+		verify(this.owners).findByFirstNameStartingWithAndLastNameStartingWith(eq(""), eq(""), any(Pageable.class));
+	}
+
+	@Test
+	void processFindFormPaginationLinksKeepSearchNames() throws Exception {
+		Owner other = george();
+		other.setId(2);
+		Page<Owner> tasks = new PageImpl<>(List.of(george(), other), PageRequest.of(0, 5), 12);
+		when(this.owners.findByFirstNameStartingWithAndLastNameStartingWith(eq("Ge"), eq("Fr"), any(Pageable.class)))
+			.thenReturn(tasks);
+
+		mockMvc.perform(get("/owners?page=1").param("firstName", "Ge").param("lastName", "Fr"))
+			.andExpect(status().isOk())
+			.andExpect(view().name("owners/ownersList"))
+			.andExpect(model().attribute("firstName", "Ge"))
+			.andExpect(model().attribute("lastName", "Fr"))
+			.andExpect(content().string(containsString("href=\"/owners?page=2&amp;firstName=Ge&amp;lastName=Fr\"")))
+			.andExpect(content().string(containsString("href=\"/owners?page=3&amp;firstName=Ge&amp;lastName=Fr\"")));
 	}
 
 	@Test
 	void processFindFormNoOwnersFound() throws Exception {
 		Page<Owner> tasks = new PageImpl<>(List.of());
-		when(this.owners.findByLastNameStartingWith(eq("Unknown Surname"), any(Pageable.class))).thenReturn(tasks);
+		when(this.owners.findByFirstNameStartingWithAndLastNameStartingWith(eq(""), eq("Unknown Surname"),
+				any(Pageable.class)))
+			.thenReturn(tasks);
 		mockMvc.perform(get("/owners?page=1").param("lastName", "Unknown Surname"))
 			.andExpect(status().isOk())
 			.andExpect(model().attributeHasFieldErrors("owner", "lastName"))
 			.andExpect(model().attributeHasFieldErrorCode("owner", "lastName", "notFound"))
 			.andExpect(view().name("owners/findOwners"));
 
+	}
+
+	@Test
+	void processFindFormNoOwnersFoundWithBothNames() throws Exception {
+		Page<Owner> tasks = new PageImpl<>(List.of());
+		when(this.owners.findByFirstNameStartingWithAndLastNameStartingWith(eq("George"), eq("Davis"),
+				any(Pageable.class)))
+			.thenReturn(tasks);
+		mockMvc.perform(get("/owners?page=1").param("firstName", "George").param("lastName", "Davis"))
+			.andExpect(status().isOk())
+			.andExpect(model().attributeHasFieldErrorCode("owner", "lastName", "notFound"))
+			.andExpect(model().attribute("owner", hasProperty("firstName", is("George"))))
+			.andExpect(model().attribute("owner", hasProperty("lastName", is("Davis"))))
+			.andExpect(view().name("owners/findOwners"));
 	}
 
 	@Test
