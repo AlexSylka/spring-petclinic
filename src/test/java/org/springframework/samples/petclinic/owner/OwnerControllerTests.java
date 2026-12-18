@@ -41,6 +41,7 @@ import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasProperty;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -178,6 +179,14 @@ class OwnerControllerTests {
 			.andExpect(content().string(containsString("<h2>Find Owner</h2>")))
 			.andExpect(content().string(containsString("title=\"find owner\"")))
 			.andExpect(content().string(not(containsString("Find Owners"))));
+	}
+
+	@Test
+	void initFindFormShowsFindAndAddOwnerButtonsInOneContainer() throws Exception {
+		mockMvc.perform(get("/owners/find"))
+			.andExpect(status().isOk())
+			.andExpect(content().string(matchesPattern("(?s).*<div class=\"col-sm-offset-2 col-sm-10\">\\s*"
+					+ "<button type=\"submit\"[^>]*>[^<]*</button>\\s*" + "<a [^>]*href=\"/owners/new\"[^>]*>.*")));
 	}
 
 	@Test
